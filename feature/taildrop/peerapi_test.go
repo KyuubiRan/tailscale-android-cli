@@ -97,7 +97,7 @@ func bodyContains(sub string) check {
 
 func fileHasSize(name string, size int) check {
 	return func(t *testing.T, e *peerAPITestEnv) {
-		fsImpl, ok := e.taildrop.opts.fileOps.(fsFileOps)
+		fsImpl, ok := e.taildrop.opts.fileOps.(*fsFileOps)
 		if !ok {
 			t.Skip("fileHasSize only supported on fsFileOps backend")
 			return
@@ -122,7 +122,7 @@ func fileHasSize(name string, size int) check {
 
 func fileHasContents(name string, want string) check {
 	return func(t *testing.T, e *peerAPITestEnv) {
-		fsImpl, ok := e.taildrop.opts.fileOps.(fsFileOps)
+		fsImpl, ok := e.taildrop.opts.fileOps.(*fsFileOps)
 		if !ok {
 			t.Skip("fileHasContents only supported on fsFileOps backend")
 			return
@@ -498,6 +498,7 @@ func TestHandlePeerAPI(t *testing.T) {
 				Logf:    e.logBuf.Logf,
 				fileOps: fo,
 			}.New()
+			t.Cleanup(e.taildrop.Shutdown)
 
 			ext := &fakeExtension{
 				logf:           e.logBuf.Logf,
@@ -545,6 +546,7 @@ func TestFileDeleteRace(t *testing.T) {
 		Logf:    t.Logf,
 		fileOps: must.Get(newFileOps(dir)),
 	}.New()
+	t.Cleanup(taildropMgr.Shutdown)
 
 	ph := &peerAPIHandler{
 		isSelf: true,
