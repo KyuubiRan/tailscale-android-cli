@@ -215,6 +215,23 @@ func TestOpenWriterRootSymlink(t *testing.T) {
 	mustSymlink(t, shareA, root)
 	fops, err := newFileOps(root)
 	require.NoError(t, err)
+	if runtime.GOOS == "android" {
+		_, _, err := fops.OpenWriter("file.partial", 0, 0o600)
+		require.Error(t, err)
+		require.NoFileExists(t, filepath.Join(shareA, "file.partial"))
+
+		// Check again when a real inbox is replaced after initialization.
+		require.NoError(t, os.Remove(root))
+		require.NoError(t, os.Mkdir(root, 0o700))
+		fops, err = newFileOps(root)
+		require.NoError(t, err)
+		require.NoError(t, os.Remove(root))
+		mustSymlink(t, shareB, root)
+		_, _, err = fops.OpenWriter("file.partial", 0, 0o600)
+		require.Error(t, err)
+		require.NoFileExists(t, filepath.Join(shareB, "file.partial"))
+		return
+	}
 
 	// Receive through the symlinked root.
 	w, path, err := fops.OpenWriter("file.partial", 0, 0o600)

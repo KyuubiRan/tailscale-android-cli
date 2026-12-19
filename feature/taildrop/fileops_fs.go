@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -21,7 +22,7 @@ import (
 var renameMu sync.Mutex
 
 // fsFileOps implements FileOps using the local filesystem rooted at a directory.
-// It is used on non-Android platforms.
+// The rooted Android CLI also uses it for the private profile inbox.
 type fsFileOps struct {
 	rootDir string
 }
@@ -38,16 +39,19 @@ func init() {
 	}
 }
 
-// root opens rootDir, creating it if needed. rootDir itself may be a symlink,
+// root opens rootDir, creating it if needed. Outside Android it may be a symlink,
 // which is how some NAS platforms expose the shared folder, but its target must
 // already exist and is never created. A fresh root is opened per operation so
 // that deletion, replacement or repointing of rootDir is handled.
 func (f *fsFileOps) root() (*os.Root, error) {
-	if _, err := os.Lstat(f.rootDir); err != nil {
+	if fi, err := os.Lstat(f.rootDir); err != nil {
 		// MkdirAll fails on a dangling symlink without creating its target
 		if err := os.MkdirAll(f.rootDir, 0o700); err != nil {
 			return nil, fmt.Errorf("mkdir %q: %w", f.rootDir, err)
 		}
+	} else if runtime.GOOS == "android" && fi.Mode()&os.ModeSymlink != 0 {
+		// The root daemon must not follow a redirected inbox or legacy download directory.
+		return nil, fmt.Errorf("root %q is a symlink", f.rootDir)
 	}
 	root, err := os.OpenRoot(f.rootDir)
 	if err != nil {
